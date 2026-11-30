@@ -28,8 +28,10 @@
          customer-service (Q4), inventory-service (Q5), order-service (Q6),
          discovery / config / gateway (Q7), analytics-service (Q8) -->
     <modules>
+        <module>common-api</module>
         <module>customer-service</module>
         <module>inventory-service</module>
+        <module>order-service</module>
     </modules>
 
     <dependencyManagement>

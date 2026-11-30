@@ -240,3 +240,149 @@ souris (stock 2) tombe à 0 et passe en `RUPTURE`, le prix du clavier est modifi
 **MySQL (phpMyAdmin)** : table `products` de `inventory_db`.
 
 ![phpMyAdmin products](docs/img/10-phpmyadmin-products.png)
+
+## Q6 - Order-Service
+
+Une commande est définie par son `id`, sa `dateCommande`, sa `dateLivraison`, son `adresseLivraison` et son `statut`
+(`CREE`, `ACTIVEE`, `ABANDONNEE`, `EN_PREPARATION`, `EXPEDIEE`, `LIVREE`). Elle concerne un client et contient plusieurs
+lignes de commande (`id`, `quantite`, `prixUnitaire`, `remise`), chacune concernant un produit.
+
+### Comment Order-Service parle aux autres services
+
+Order-Service ne possède ni les clients ni les produits (ils sont dans d'autres services, avec d'autres bases).
+Il les référence par identifiant (`customerId`, `productId`) et les **interroge par le Query Bus d'Axon** avant
+d'accepter une commande :
+
+```
+POST /api/orders/commands/create
+        |
+        v
+OrderPlacementService ---- GetCustomerByIdQuery ---->  Customer-Service   le client existe ?
+        |
+        +---------------- GetProductByIdQuery  ---->   Inventory-Service  produit DISPONIBLE, stock suffisant, prix ?
+        |
+        v
+CreateOrderCommand --> OrderAggregate --> OrderCreatedEvent --> Axon Server (Event Store)
+```
+
+Axon identifie une requête par le nom complet de sa classe : les requêtes et réponses échangées entre services sont
+donc dans un petit module partagé, **`common-api`** (`GetCustomerByIdQuery`, `CustomerView`, `GetProductByIdQuery`,
+`ProductView`). Customer-Service et Inventory-Service y répondent avec `CustomerContractQueryHandler` et
+`ProductContractQueryHandler`.
+
+Le client n'envoie jamais de prix : il est lu chez Inventory-Service et copié dans la ligne de commande. Une
+modification de prix ultérieure ne change donc pas les commandes déjà passées. Le nom du client et celui des produits sont
+aussi copiés dans la commande.
+
+### CQRS et Event Sourcing
+
+```
+order-service/src/main/java/ma/uca/orders/order/
+├── command/
+│   ├── commands/       CreateOrderCommand, ChangeOrderStatusCommand
+│   ├── aggregate/      OrderAggregate (cycle de vie des statuts)
+│   ├── controllers/    OrderCommandController
+│   └── OrderPlacementService.java   validation aupres des autres services (Query Bus)
+├── events/             OrderCreatedEvent, OrderStatusChangedEvent, OrderLineData
+├── enums/              OrderStatus
+└── query/
+    ├── entities/       OrderEntity, OrderLineEntity (tables `orders` et `order_lines`)
+    ├── handlers/       OrderProjection
+    └── controllers/    OrderQueryController
+```
+
+### Règles métier
+
+- Le client doit exister, chaque produit doit exister, être `DISPONIBLE` et avoir un stock suffisant.
+- Une commande contient au moins une ligne ; la quantité est positive ; la remise est un pourcentage de 0 à 100.
+- La date de livraison est facultative (par défaut : dans 3 jours) et ne peut pas être dans le passé.
+- Le total d'une ligne vaut `quantite x prixUnitaire x (1 - remise / 100)` ; le total de la commande est la somme des lignes.
+- Cycle de vie du statut (`OrderAggregate`) :
+
+```
+CREE --> ACTIVEE --> EN_PREPARATION --> EXPEDIEE --> LIVREE
+  |         |
+  +---------+--> ABANDONNEE        (LIVREE et ABANDONNEE sont définitifs)
+```
+
+La baisse du stock après une commande sera branchée à la Q8 : Order-Service publiera ses commandes sur Kafka et
+Inventory-Service les consommera pour envoyer `DecreaseStockCommand`.
+
+### API
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| POST | `/api/orders/commands/create` | Créer une commande (retourne son `id` et son `total`) |
+| PUT | `/api/orders/commands/status/{id}` | Changer le statut (`{"statut": "ACTIVEE"}`) |
+| GET | `/api/orders/queries/all` | Lister les commandes (les plus récentes d'abord) |
+| GET | `/api/orders/queries/customer/{customerId}` | Commandes d'un client |
+| GET | `/api/orders/queries/{id}` | Retrouver une commande |
+
+Codes d'erreur : `400` (données invalides, client ou produit inconnu), `404` (commande inexistante),
+`409` (produit indisponible, stock insuffisant, transition de statut interdite).
+
+### Lancer et tester
+
+Order-Service a besoin de Customer-Service et d'Inventory-Service. Après une mise à jour du code, il faut
+**redémarrer les trois services** : les deux premiers doivent charger le nouveau contrat `common-api`.
+
+```
+docker compose up -d
+mvn install -DskipTests                       # installe common-api, une seule fois
+mvn -pl customer-service spring-boot:run
+mvn -pl inventory-service spring-boot:run
+mvn -pl order-service spring-boot:run
+mvn -pl order-service test                    # 9 tests unitaires de l'agregat
+```
+
+Scénario (PowerShell), avec un client et un produit déjà créés aux étapes précédentes :
+
+```powershell
+$customerId = "..."   # id d'un client (GET http://localhost:8081/api/customers/queries/all)
+$productId  = "..."   # id d'un produit (GET http://localhost:8082/api/products/queries/all)
+
+$body = @{
+  customerId = $customerId
+  adresseLivraison = "12 rue Hassan II, Rabat"
+  lines = @(@{ productId = $productId; quantite = 2; remise = 10 })
+} | ConvertTo-Json -Depth 3
+
+$o = Invoke-RestMethod -Method Post -Uri "http://localhost:8083/api/orders/commands/create" `
+     -ContentType application/json -Body $body
+$o        # id et total
+
+# faire avancer la commande : CREE -> ACTIVEE -> EN_PREPARATION
+Invoke-RestMethod -Method Put -Uri "http://localhost:8083/api/orders/commands/status/$($o.id)" `
+     -ContentType application/json -Body '{"statut":"ACTIVEE"}'
+Invoke-RestMethod -Method Put -Uri "http://localhost:8083/api/orders/commands/status/$($o.id)" `
+     -ContentType application/json -Body '{"statut":"EN_PREPARATION"}'
+Invoke-RestMethod -Uri "http://localhost:8083/api/orders/queries/$($o.id)"
+```
+
+### Captures
+
+Scénario exécuté : une commande de Layla (1 laptop à 8500 + 2 claviers à 420 avec 10 % de remise = **9256**) amenée
+jusqu'à `EN_PREPARATION`, et une commande de Karim (2 écrans à 2200 avec 5 % de remise = **4180**) au statut `ACTIVEE`.
+
+**Axon Server - Overview** : les trois services métier sont connectés.
+
+![Axon Server - order connecté](docs/img/12-axon-order-connecte.png)
+
+**Axon Server - Search** : `OrderCreatedEvent` (2) et `OrderStatusChangedEvent` (3), à côté des événements de
+l'inventaire.
+
+![Axon Server - événements order](docs/img/13-axon-evenements-order.png)
+
+**API - commandes** : les prix, les remises, les montants de ligne et le total sont calculés ; le nom du client est copié
+dans la commande.
+
+![API commandes](docs/img/14-api-commandes.png)
+
+**Règles métier** : 9 requêtes refusées, avec un code HTTP et un message explicites. Aucune ne produit d'événement.
+
+![Règles métier commandes](docs/img/15-api-regles-commandes.png)
+
+**MySQL (phpMyAdmin)** : tables `orders` et `order_lines` de `order_db`.
+
+![phpMyAdmin orders](docs/img/16-phpmyadmin-orders.png)
+![phpMyAdmin order_lines](docs/img/17-phpmyadmin-order-lines.png)
