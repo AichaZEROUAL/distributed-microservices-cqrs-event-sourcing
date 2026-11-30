@@ -18,8 +18,9 @@ Services techniques :
 | Config-Service | 8888 | Configuration centralisée des services |
 | Discovery-Service (Eureka) | 8761 | Annuaire des services |
 | Gateway-Service | 8080 | Point d'entrée unique de l'application |
+| Analytics-Service | 8084 | Analyse en temps réel des commandes (Kafka Streams) |
 
-Infrastructure Docker : Axon Server (8024 / 8124), MySQL (3306), phpMyAdmin (8090).
+Infrastructure Docker : Axon Server (8024 / 8124), MySQL (3306), phpMyAdmin (8090), Kafka (9092), Kafka UI (8095).
 
 ## Q1 - Architecture technique
 
@@ -315,8 +316,8 @@ CREE --> ACTIVEE --> EN_PREPARATION --> EXPEDIEE --> LIVREE
   +---------+--> ABANDONNEE        (LIVREE et ABANDONNEE sont définitifs)
 ```
 
-La baisse du stock après une commande sera branchée à la Q8 : Order-Service publiera ses commandes sur Kafka et
-Inventory-Service les consommera pour envoyer `DecreaseStockCommand`.
+La baisse du stock après une commande est branchée à la Q8 : Order-Service publie ses commandes sur Kafka et
+Inventory-Service les consomme pour envoyer `DecreaseStockCommand`.
 
 ### API
 
@@ -461,6 +462,7 @@ Les routes sont définies dans `gateway-service.properties`. La destination `lb:
 | `/api/customers/**` | customer-service |
 | `/api/categories/**`, `/api/products/**` | inventory-service |
 | `/api/orders/**` | order-service |
+| `/api/analytics/**` | analytics-service (Q8) |
 
 Le frontend n'a donc qu'une adresse à connaître : `http://localhost:8080`. La configuration CORS autorise
 `http://localhost:4200` (Angular, Q9). La liste des routes est visible sur `http://localhost:8080/actuator/gateway/routes`.
@@ -471,7 +473,7 @@ Le frontend n'a donc qu'une adresse à connaître : `http://localhost:8080`. La 
 docker compose up -d                          # Axon Server, MySQL, phpMyAdmin
 1. config-service        (8888)               # avant tout : les autres lisent leur configuration ici
 2. discovery-service     (8761)
-3. customer-service, inventory-service, order-service
+3. customer-service, inventory-service, order-service, analytics-service (8084)
 4. gateway-service       (8080)               # en dernier
 ```
 
@@ -502,3 +504,129 @@ La Gateway met jusqu'à 30 secondes à voir un service qui vient de s'enregistre
 renvoie 404.
 
 ![Appels via la Gateway](docs/img/21-api-via-gateway.png)
+
+## Q8 - Analytics temps réel avec Kafka Streams
+
+Objectif : afficher, en temps réel, **le nombre et le total des commandes sur une fenêtre de 5 secondes**.
+Pour cela, les commandes sont publiées sur **Kafka**, et un nouveau service, `analytics-service`, les analyse avec
+**Kafka Streams**. La même publication permet aussi de faire baisser le stock des produits commandés.
+
+```
+                          topic Kafka "orders" (un message JSON par commande)
+order-service  ----------------------------------------------------------+------------------------+
+ (OrderCreatedEvent)                                                      |                        |
+                                                                          v                        v
+                                                          inventory-service                analytics-service
+                                                          DecreaseStockCommand             Kafka Streams
+                                                          (le stock baisse)                fenetres de 5 s : nombre + total
+                                                                                                   |
+                                                                       topic "orders-analytics" <--+--> SSE /api/analytics/stream
+                                                                                                         tableau de bord
+```
+
+### Kafka
+
+Kafka et son interface web sont ajoutés au `docker-compose.yml` (mode KRaft, un seul nœud, sans Zookeeper) :
+
+| Service | Port | Usage |
+|---|---|---|
+| `kafka` | 9092 | Broker (pour les services lancés depuis IntelliJ / Maven) |
+| `kafka-ui` | 8095 | Interface web : topics, messages, consumer groups |
+
+```
+docker compose up -d
+```
+
+### Order-Service publie les commandes
+
+`OrderKafkaPublisher` écoute `OrderCreatedEvent` et envoie un message JSON sur le topic `orders` (clé = id de la
+commande). Le message (`OrderPlacedMessage`, dans `common-api`) contient le client, le total et les lignes.
+
+- Il est dans son **propre processing group** : si Kafka est indisponible, seul l'envoi est retenté ; la projection MySQL
+  des commandes n'est pas bloquée.
+- Il démarre à la **fin** de l'Event Store : seules les commandes passées à partir de maintenant sont publiées, les
+  anciennes ne sont pas rejouées vers Kafka.
+
+### Inventory-Service consomme les commandes
+
+`OrderEventsConsumer` (`@KafkaListener` sur le topic `orders`) envoie un `DecreaseStockCommand` par ligne de commande.
+Les règles de l'agrégat (Q5) s'appliquent : le stock baisse, et le produit passe en `RUPTURE` quand il atteint 0.
+
+> **Limite connue** : la validation du stock se fait à la création de la commande, et la baisse arrive ensuite de
+> façon asynchrone. Si deux commandes passent presque en même temps pour le dernier exemplaire, la seconde baisse de
+> stock est refusée et **seulement journalisée** (pas de compensation automatique). Une saga serait la suite logique.
+
+### Analytics-Service (Kafka Streams)
+
+La topologie est dans `OrderStatsTopology` :
+
+```
+topic "orders" -> extraire le total -> regrouper -> fenetres de 5 s (TimeWindows) -> agreger (nombre, total)
+                                                                                         |
+                                                                       +-----------------+----------------+
+                                                                       v                                  v
+                                                          topic "orders-analytics"            SSE vers le tableau de bord
+```
+
+- **Fenêtres tumbling de 5 secondes** (`TimeWindows.ofSizeWithNoGrace`) : chaque commande tombe dans une seule fenêtre.
+- **Résultats continus** : la fenêtre est mise à jour à chaque commande (cache désactivé, `commit.interval.ms=500`), et
+  chaque mise à jour est écrite sur le topic `orders-analytics` et diffusée en SSE.
+- Le *state store* est **en mémoire** (aucune dépendance native RocksDB).
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| GET | `/api/analytics/windows` | Les dernières fenêtres de 5 s (la plus récente en premier) |
+| GET | `/api/analytics/stream` | Flux temps réel (Server-Sent Events), une ligne `window` par mise à jour |
+| GET | `/api/analytics/dashboard.html` | Tableau de bord qui affiche le flux en direct |
+
+Tout passe par la Gateway : `http://localhost:8080/api/analytics/dashboard.html`.
+
+### Lancer et tester
+
+```
+docker compose up -d                          # Axon Server, MySQL, Kafka, Kafka UI...
+mvn install -DskipTests
+# config-service, discovery-service, customer, inventory, order, analytics, puis gateway-service
+mvn -pl analytics-service test                # 2 tests de la topologie (TopologyTestDriver, sans broker)
+```
+
+Le test de la topologie vérifie qu'avec 3 commandes dans la première fenêtre et 1 dans la suivante, on obtient bien
+`3 commandes / 400` puis `1 commande / 300`, et qu'un message invalide est ignoré.
+
+Scénario (PowerShell) : placer plusieurs commandes d'affilée, puis ouvrir le tableau de bord.
+
+```powershell
+# rafale : plusieurs commandes dans la meme fenetre de 5 secondes
+1..4 | ForEach-Object {
+  Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/orders/commands/create" -ContentType application/json -Body $body
+}
+Invoke-RestMethod -Uri "http://localhost:8080/api/analytics/windows"
+```
+
+(`$body` est le corps JSON d'une commande, voir la Q6.)
+
+### Captures
+
+Scénario exécuté : une rafale de 4 commandes (8500 + 840 + 2200 + 1197 = **12 737**), 7 secondes de pause, puis 2 commandes
+(7650 + 840 = **8 490**). Elles tombent dans deux fenêtres de 5 secondes différentes.
+
+**Kafka UI - topics** : `orders` (6 messages), `orders-analytics` (6 résultats de fenêtres) et les topics internes de
+Kafka Streams (état et repartition).
+
+![Kafka UI - topics](docs/img/22-kafka-ui-topics.png)
+
+**Kafka UI - messages du topic `orders`** : une commande par message, clé = id de la commande.
+
+![Kafka UI - messages](docs/img/23-kafka-ui-messages.png)
+
+**Tableau de bord temps réel** (via la Gateway, flux SSE) : 4 commandes pour 12 737, puis 2 commandes pour 8 490.
+
+![Tableau de bord analytics](docs/img/24-analytics-dashboard.png)
+
+**Axon Server - Search** : chaque `OrderCreatedEvent` est suivi des `StockDecreasedEvent` déclenchés par le message Kafka.
+
+![Axon Server - stock diminué](docs/img/25-axon-stock-decreased.png)
+
+**Stock après les commandes** : laptop 12 → 10, clavier 30 → 23, écran 8 → 7.
+
+![Stock après commandes](docs/img/26-api-stock-apres-commandes.png)

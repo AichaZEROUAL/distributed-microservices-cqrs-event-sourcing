@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analytics temps réel des commandes</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f4f6f8; color: #1d2733; }
+  header { background: #1e1e1e; color: #fff; padding: 16px 24px; font-size: 20px; }
+  header small { color: #9cdcfe; font-size: 14px; margin-left: 12px; }
+  main { padding: 20px 24px; max-width: 1100px; }
+  .cards { display: flex; gap: 16px; margin-bottom: 20px; }
+  .card { background: #fff; border: 1px solid #d5dbe1; border-radius: 6px; padding: 14px 20px; flex: 1; }
+  .card .label { font-size: 13px; color: #5a6877; }
+  .card .value { font-size: 30px; font-weight: bold; margin-top: 4px; }
+  table { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid #d5dbe1; }
+  th { background: #dbe9f6; text-align: left; padding: 8px 12px; border-bottom: 1px solid #b6c4d2; font-size: 14px; }
+  td { padding: 8px 12px; border-bottom: 1px solid #e6eaee; font-size: 15px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.fresh td { background: #fff8d6; }
+  #status { font-size: 13px; margin-left: auto; }
+  .ok { color: #7ee787; } .ko { color: #ff7b72; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<header>Commandes en temps réel <small>Kafka Streams · fenêtres de 5 secondes</small>
+  <span id="status" class="ko" style="float:right">connexion…</span></header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="label">Commandes (fenêtres affichées)</div><div class="value" id="sumCount">0</div></div>
+    <div class="card"><div class="label">Montant total (fenêtres affichées)</div><div class="value" id="sumTotal">0</div></div>
+    <div class="card"><div class="label">Fenêtres reçues</div><div class="value" id="nbWindows">0</div></div>
+  </div>
+  <h2>Une ligne par fenêtre de 5 secondes (la plus récente en haut)</h2>
+  <table>
+    <thead><tr><th>Début de fenêtre</th><th>Fin de fenêtre</th><th style="text-align:right">Nombre de commandes</th><th style="text-align:right">Montant total</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script>
+  const windows = new Map();
+  const rows = document.getElementById('rows');
+  const fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const time = (iso) => new Date(iso).toLocaleTimeString('fr-FR');
+
+  function render(freshKey) {
+    const list = [...windows.values()].sort((a, b) => b.windowStart.localeCompare(a.windowStart));
+    rows.innerHTML = list.map(w => `<tr class="${w.windowStart === freshKey ? 'fresh' : ''}">
+      <td>${time(w.windowStart)}</td><td>${time(w.windowEnd)}</td>
+      <td class="num">${w.count}</td><td class="num">${fmt.format(w.total)}</td></tr>`).join('');
+    document.getElementById('sumCount').textContent = list.reduce((s, w) => s + w.count, 0);
+    document.getElementById('sumTotal').textContent = fmt.format(list.reduce((s, w) => s + w.total, 0));
+    document.getElementById('nbWindows').textContent = list.length;
+  }
+
+  const source = new EventSource('/api/analytics/stream');
+  const status = document.getElementById('status');
+  source.onopen = () => { status.textContent = '● connecté'; status.className = 'ok'; };
+  source.onerror = () => { status.textContent = '● déconnecté'; status.className = 'ko'; };
+  source.addEventListener('window', (e) => {
+    const w = JSON.parse(e.data);
+    windows.set(w.windowStart, w);
+    render(w.windowStart);
+  });
+</script>
+</body>
+</html>
