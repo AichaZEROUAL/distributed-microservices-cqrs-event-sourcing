@@ -29,6 +29,7 @@
          discovery / config / gateway (Q7), analytics-service (Q8) -->
     <modules>
         <module>customer-service</module>
+        <module>inventory-service</module>
     </modules>
 
     <dependencyManagement>
