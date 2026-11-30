@@ -22,6 +22,8 @@
         <spring-boot.version>3.5.7</spring-boot.version>
         <spring-cloud.version>2025.0.0</spring-cloud.version>
         <axon.version>4.12.1</axon.version>
+        <!-- Eureka (Netflix) amene Guava 14.0.1, incompatible avec gRPC utilise par le connecteur d'Axon Server -->
+        <guava.version>33.4.8-jre</guava.version>
     </properties>
 
     <!-- Les modules (services) sont ajoutes etape par etape :
@@ -29,6 +31,9 @@
          discovery / config / gateway (Q7), analytics-service (Q8) -->
     <modules>
         <module>common-api</module>
+        <module>config-service</module>
+        <module>discovery-service</module>
+        <module>gateway-service</module>
         <module>customer-service</module>
         <module>inventory-service</module>
         <module>order-service</module>
@@ -36,6 +41,11 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>

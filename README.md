@@ -11,6 +11,16 @@ Trois micro-services métier, chacun découpé en une partie **Commande** et une
 | Inventory-Service | 8082 | Gestion des produits et catégories |
 | Order-Service | 8083 | Gestion des commandes et lignes de commande |
 
+Services techniques :
+
+| Service | Port | Rôle |
+|---|---|---|
+| Config-Service | 8888 | Configuration centralisée des services |
+| Discovery-Service (Eureka) | 8761 | Annuaire des services |
+| Gateway-Service | 8080 | Point d'entrée unique de l'application |
+
+Infrastructure Docker : Axon Server (8024 / 8124), MySQL (3306), phpMyAdmin (8090).
+
 ## Q1 - Architecture technique
 
 ![architecture](docs/img/architecture.png)
@@ -386,3 +396,109 @@ dans la commande.
 
 ![phpMyAdmin orders](docs/img/16-phpmyadmin-orders.png)
 ![phpMyAdmin order_lines](docs/img/17-phpmyadmin-order-lines.png)
+
+## Q7 - Services techniques : Config, Eureka et Gateway
+
+Trois services techniques complètent l'architecture. Ils ne contiennent aucune logique métier.
+
+| Service | Port | Rôle |
+|---|---|---|
+| `config-service` | 8888 | **Spring Cloud Config Server** : fournit à chaque service sa configuration |
+| `discovery-service` | 8761 | **Eureka Server** : annuaire où les services s'enregistrent |
+| `gateway-service` | 8080 | **Spring Cloud Gateway** : point d'entrée unique, route vers les services |
+
+```
+  Client (frontend, Postman...)
+        |
+        v
+  gateway-service :8080 ---- demande l'adresse de "customer-service" ---->  discovery-service :8761 (Eureka)
+        |                                                                          ^
+        | /api/customers/**  -> customer-service                                   | chaque service s'enregistre
+        | /api/categories/** -> inventory-service                                  | au demarrage
+        | /api/products/**   -> inventory-service                                  |
+        | /api/orders/**     -> order-service  ---------------------------------- (customer, inventory, order)
+        v
+  Les services lisent leur configuration au demarrage dans config-service :8888
+```
+
+### Config Server
+
+Au lieu d'avoir un `application.properties` complet dans chaque service, la configuration est centralisée dans
+`config-service/src/main/resources/config/` :
+
+| Fichier | Contenu |
+|---|---|
+| `application.properties` | Commun à tous : adresse d'Eureka, d'Axon Server, sérialisation Jackson |
+| `customer-service.properties` | Port 8081, base `customer_db` |
+| `inventory-service.properties` | Port 8082, base `inventory_db` |
+| `order-service.properties` | Port 8083, base `order_db` |
+| `gateway-service.properties` | Port 8080, **routes**, CORS pour le frontend Angular |
+
+Chaque service ne garde en local que son nom et l'adresse du Config Server :
+
+```properties
+spring.application.name=customer-service
+spring.config.import=configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+```
+
+Si le Config Server n'est pas démarré, le service refuse de démarrer (comportement voulu : pas de configuration
+partielle). On peut voir ce que le Config Server renvoie : `http://localhost:8888/customer-service/default`.
+
+### Eureka
+
+Chaque service (customer, inventory, order, gateway) s'enregistre auprès d'Eureka avec son nom
+(`spring.application.name`). Le tableau de bord est sur `http://localhost:8761`.
+Les échanges entre Order-Service et les autres services passent par le Query Bus d'Axon (Q6), pas par Eureka :
+Eureka sert ici à la Gateway.
+
+### Gateway
+
+Les routes sont définies dans `gateway-service.properties`. La destination `lb://customer-service` signifie
+« un des services enregistrés sous ce nom dans Eureka », avec répartition de charge s'il y en a plusieurs :
+
+| Chemin | Service |
+|---|---|
+| `/api/customers/**` | customer-service |
+| `/api/categories/**`, `/api/products/**` | inventory-service |
+| `/api/orders/**` | order-service |
+
+Le frontend n'a donc qu'une adresse à connaître : `http://localhost:8080`. La configuration CORS autorise
+`http://localhost:4200` (Angular, Q9). La liste des routes est visible sur `http://localhost:8080/actuator/gateway/routes`.
+
+### Ordre de démarrage
+
+```
+docker compose up -d                          # Axon Server, MySQL, phpMyAdmin
+1. config-service        (8888)               # avant tout : les autres lisent leur configuration ici
+2. discovery-service     (8761)
+3. customer-service, inventory-service, order-service
+4. gateway-service       (8080)               # en dernier
+```
+
+Avec Maven : `mvn install -DskipTests`, puis `mvn -pl <module> spring-boot:run` pour chaque service dans cet ordre.
+Dans IntelliJ : lancer la classe `...Application` de chaque module dans le même ordre.
+La Gateway met jusqu'à 30 secondes à voir un service qui vient de s'enregistrer (rafraîchissement du registre).
+
+> **Dependances** : Eureka (Netflix) importe Guava 14.0.1, incompatible avec gRPC utilisé par le connecteur d'Axon
+> Server (erreur `NoSuchMethodError ... Preconditions.checkArgument`). La version de Guava est donc fixée dans le
+> `pom.xml` parent (`guava.version`).
+
+### Captures
+
+**Eureka** : les services enregistrés et `UP`. (Dans ce test, `customer-service` tourne sur le port 8091 car le 8081
+était déjà occupé par une autre instance ; avec la configuration normale, il est sur le 8081.)
+
+![Eureka](docs/img/18-eureka-services.png)
+
+**Config Server** : la configuration servie à `customer-service` (fichier propre au service + fichier commun).
+
+![Config Server](docs/img/19-config-server.png)
+
+**Gateway - routes** : les 4 routes définies dans le Config Server.
+
+![Routes de la Gateway](docs/img/20-gateway-routes.png)
+
+**Appels via la Gateway** : les trois services répondent sur la même adresse (`localhost:8080`) ; une route inconnue
+renvoie 404.
+
+![Appels via la Gateway](docs/img/21-api-via-gateway.png)
