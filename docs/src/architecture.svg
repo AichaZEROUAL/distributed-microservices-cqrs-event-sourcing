@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1020" viewBox="0 0 1620 1020">
+<defs>
+<marker id="ar" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#000"/></marker>
+<marker id="ao" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto"><path d="M1,1 L10,5 L1,9" fill="none" stroke="#000" stroke-width="1.5"/></marker>
+<marker id="ab" markerWidth="10" markerHeight="8" refX="1" refY="4" orient="auto-start-reverse"><path d="M0,0 L10,4 L0,8 z" fill="#000"/></marker>
+<marker id="dia" markerWidth="18" markerHeight="12" refX="1" refY="6" orient="auto"><path d="M1,6 L9,1 L17,6 L9,11 z" fill="#000"/></marker>
+</defs>
+<rect width="1620" height="1020" fill="#fff"/>
+<text x="810" y="24" font-size="18" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Architecture technique - Système de gestion de commandes (CQRS + Event Sourcing)</text>
+<rect x="60" y="45" width="280" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="200" y="75" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Frontend</text>
+<text x="200" y="97" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Angular / React</text>
+<rect x="1260" y="45" width="300" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1410" y="75" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Keycloak</text>
+<text x="1410" y="97" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">OAuth2 / OIDC / JWT</text>
+<path d="M340,80 L1260,80" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="703.05" y="61" width="193.9" height="19" fill="#fff"/>
+<text x="800" y="74" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">1. authentification (OIDC)</text>
+<rect x="460" y="170" width="460" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="690" y="200" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">API Gateway</text>
+<text x="690" y="222" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Spring Cloud Gateway</text>
+<path d="M200,115 L200,205 L460,205" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="279.525" y="185" width="100.95" height="19" fill="#fff"/>
+<text x="330" y="198" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">2. HTTP + JWT</text>
+<path d="M920,205 L1410,205 L1410,115" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#ar)"/>
+<rect x="1095.225" y="185" width="129.55" height="19" fill="#fff"/>
+<text x="1160" y="198" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">validation du JWT</text>
+<path d="M690,240 L690,270" fill="none" stroke="#000" stroke-width="2"/>
+<path d="M215,270 L1550,270" fill="none" stroke="#000" stroke-width="2"/>
+<path d="M215,270 L215,330" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="223.25" y="309" width="79.5" height="19" fill="#fff"/>
+<text x="263" y="322" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">/customers</text>
+<path d="M615,270 L615,330" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="626.825" y="309" width="72.35000000000001" height="19" fill="#fff"/>
+<text x="663" y="322" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">/products</text>
+<path d="M1015,270 L1015,330" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1033.975" y="309" width="58.050000000000004" height="19" fill="#fff"/>
+<text x="1063" y="322" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">/orders</text>
+<path d="M1550,270 L1550,540" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1428.8" y="499" width="122.4" height="19" fill="#fff"/>
+<text x="1490" y="512" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">/analytics (SSE)</text>
+<path d="M690,270 L690,270" fill="none" stroke="#000" stroke-width="2"/>
+<rect x="30" y="330" width="370" height="380" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="215" y="355" font-size="17" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Customer-Service</text>
+<rect x="50" y="370" width="330" height="90" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="215" y="395" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Partie COMMANDE</text>
+<text x="215" y="415" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">REST Command + Aggregate</text>
+<text x="215" y="435" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Customer</text>
+<rect x="50" y="495" width="330" height="90" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="215" y="520" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Partie QUERY</text>
+<text x="215" y="540" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Projection + REST Query</text>
+<text x="215" y="560" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">(lecture)</text>
+<path d="M115,637 L115,678 A100.0,12 0 0 0 315,678 L315,637" fill="#fff" stroke="#000" stroke-width="2"/>
+<ellipse cx="215.0" cy="637" rx="100.0" ry="12" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="215.0" y="665.5" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">MySQL customer_db</text>
+<path d="M215,585 L215,625" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="430" y="330" width="370" height="380" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="615" y="355" font-size="17" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Inventory-Service</text>
+<rect x="450" y="370" width="330" height="90" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="615" y="395" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Partie COMMANDE</text>
+<text x="615" y="415" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">REST Command + Aggregates</text>
+<text x="615" y="435" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Product / Category</text>
+<rect x="450" y="495" width="330" height="90" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="615" y="520" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Partie QUERY</text>
+<text x="615" y="540" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Projection + REST Query</text>
+<text x="615" y="560" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">(lecture)</text>
+<path d="M515,637 L515,678 A100.0,12 0 0 0 715,678 L715,637" fill="#fff" stroke="#000" stroke-width="2"/>
+<ellipse cx="615.0" cy="637" rx="100.0" ry="12" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="615.0" y="665.5" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">MySQL inventory_db</text>
+<path d="M615,585 L615,625" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="830" y="330" width="370" height="380" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="1015" y="355" font-size="17" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Order-Service</text>
+<rect x="850" y="370" width="330" height="90" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1015" y="395" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Partie COMMANDE</text>
+<text x="1015" y="415" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">REST Command + Aggregate Order</text>
+<text x="1015" y="435" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">valide client/produit (Query Bus)</text>
+<rect x="850" y="495" width="330" height="90" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1015" y="520" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Partie QUERY</text>
+<text x="1015" y="540" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Projection + REST Query</text>
+<text x="1015" y="560" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">+ publication sur Kafka</text>
+<path d="M915,637 L915,678 A100.0,12 0 0 0 1115,678 L1115,637" fill="#fff" stroke="#000" stroke-width="2"/>
+<ellipse cx="1015.0" cy="637" rx="100.0" ry="12" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1015.0" y="665.5" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">MySQL order_db</text>
+<path d="M1015,585 L1015,625" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1300" y="330" width="200" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="1400" y="358" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Kafka Broker</text>
+<text x="1400" y="380" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">topic : orders</text>
+<rect x="1260" y="540" width="320" height="100" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="1420" y="568" font-size="15" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Analytics-Service</text>
+<text x="1420" y="590" font-size="15" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Kafka Streams</text>
+<text x="1420" y="612" font-size="15" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">fenêtre 5 s : nombre + total</text>
+<path d="M1200,370 L1300,370" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1224.55" y="347" width="50.900000000000006" height="19" fill="#fff"/>
+<text x="1250" y="360" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">publie</text>
+<path d="M1400,410 L1400,540" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1367.4" y="467" width="65.2" height="19" fill="#fff"/>
+<text x="1400" y="480" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">consomme</text>
+<path d="M1400,330 L1400,300 L720,300 L720,330" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="773.05" y="281" width="193.9" height="19" fill="#fff"/>
+<text x="870" y="294" font-size="13" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">consomme : baisse du stock</text>
+<rect x="30" y="790" width="1170" height="80" rx="8" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="615" y="820" font-size="17" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">AXON SERVER</text>
+<text x="615" y="846" font-size="17" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Event Store  -  Command Bus  -  Event Bus  -  Query Bus</text>
+<path d="M215,710 L215,790" fill="none" stroke="#000" stroke-width="2" marker-start="url(#ab)" marker-end="url(#ar)"/>
+<rect x="202.1" y="743" width="225.8" height="18" fill="#fff"/>
+<text x="315" y="755" font-size="12" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">commandes / événements / requêtes</text>
+<path d="M615,710 L615,790" fill="none" stroke="#000" stroke-width="2" marker-start="url(#ab)" marker-end="url(#ar)"/>
+<rect x="602.1" y="743" width="225.8" height="18" fill="#fff"/>
+<text x="715" y="755" font-size="12" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">commandes / événements / requêtes</text>
+<path d="M1015,710 L1015,790" fill="none" stroke="#000" stroke-width="2" marker-start="url(#ab)" marker-end="url(#ar)"/>
+<rect x="1002.1" y="743" width="225.8" height="18" fill="#fff"/>
+<text x="1115" y="755" font-size="12" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-style="italic" fill="#000">commandes / événements / requêtes</text>
+<rect x="30" y="905" width="1170" height="95" rx="8" fill="#fff" stroke="#000" stroke-width="2" stroke-dasharray="8,5"/>
+<text x="615" y="930" font-size="16" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Services techniques</text>
+<rect x="60" y="945" width="330" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="225" y="971" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Config Service (Spring Cloud Config)</text>
+<rect x="420" y="945" width="330" height="40" rx="6" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="585" y="971" font-size="14" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Discovery Service (Eureka)</text>
+<text x="985" y="960" font-size="12" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">Tous les services (Gateway incluse)</text>
+<text x="985" y="977" font-size="12" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" fill="#000">s'enregistrent et lisent leur configuration ici</text>
+<rect x="1260" y="800" width="320" height="130" rx="0" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="1275" y="822" font-size="14" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#000">Légende</text>
+<path d="M1275,845 L1330,845" fill="none" stroke="#000" stroke-width="2" marker-end="url(#ar)"/>
+<text x="1345" y="850" font-size="13" text-anchor="start" font-family="Arial, Helvetica, sans-serif" fill="#000">flux de données / appel</text>
+<path d="M1275,870 L1330,870" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#ar)"/>
+<text x="1345" y="875" font-size="13" text-anchor="start" font-family="Arial, Helvetica, sans-serif" fill="#000">sécurité (JWT)</text>
+<path d="M1275,895 L1330,895" fill="none" stroke="#000" stroke-width="2" marker-start="url(#ab)" marker-end="url(#ar)"/>
+<text x="1345" y="900" font-size="13" text-anchor="start" font-family="Arial, Helvetica, sans-serif" fill="#000">échange bidirectionnel</text>
+<text x="1275" y="920" font-size="13" text-anchor="start" font-family="Arial, Helvetica, sans-serif" fill="#000">Cylindre = base MySQL de lecture</text>
+</svg>

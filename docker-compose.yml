@@ -1,0 +1,50 @@
+# Infrastructure du projet
+#  - Q3 : Axon Server (Event Store + bus de commandes / evenements / requetes)
+#  - Q4 : MySQL (bases de lecture des services) + phpMyAdmin
+# Kafka sera ajoute plus tard (Question 8, analytics temps reel).
+services:
+  axon-server:
+    image: axoniq/axonserver:2024.2.24   # version epinglee : les versions recentes imposent un enregistrement (essai de 12 h)
+    container_name: axon-server
+    hostname: axon-server
+    restart: unless-stopped
+    ports:
+      - "8024:8024"   # console web + API HTTP
+      - "8124:8124"   # gRPC : connexion des micro-services
+    environment:
+      - AXONIQ_AXONSERVER_STANDALONE=true       # mode noeud unique, sans securite (developpement)
+      - AXONIQ_AXONSERVER_DEVMODE_ENABLED=true  # mode developpement
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+      - axon-plugins:/axonserver/plugins
+
+  mysql:
+    image: mysql:8.4
+    container_name: mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    ports:
+      - "8090:80"
+    environment:
+      - PMA_HOST=mysql
+      - PMA_USER=root
+      - PMA_PASSWORD=root
+
+volumes:
+  axon-data:
+  axon-events:
+  axon-plugins:
+  mysql-data:
